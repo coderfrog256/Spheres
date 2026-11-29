@@ -89,6 +89,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("close", help="Close one or more issues")
     p.add_argument("ids", nargs="+", metavar="id")
+    p.add_argument("--comment", help="Add a comment to each issue before closing (e.g. a closure reason)")
     p.set_defaults(func=cmd_close)
 
     return parser
@@ -248,11 +249,15 @@ def cmd_close(ns: argparse.Namespace) -> int:
     if conn is None:
         return 1
     try:
+        if ns.comment:
+            for issue_id in ns.ids:
+                add_comment(conn, issue_id, ns.comment)
         rows = close_issues(conn, ns.ids)
     except KeyError as e:
         return _fail(f"unknown issue id: {e.args[0]}")
     for row in rows:
-        print(f"✓ Closed {row['id']} {row['title']}")
+        commented = " (+ comment)" if ns.comment else ""
+        print(f"✓ Closed {row['id']} {row['title']}{commented}")
     return 0
 
 
@@ -310,7 +315,7 @@ def cmd_blocked(ns: argparse.Namespace) -> int:
 PRIME_USAGE = """Usage (sp):
   sp create "Title" --type=epic|story|bug|spike [--parent sp-1] [--priority 0-4] [--description ...]
   sp show <id> · sp list [--type T] [--status open|closed] [--parent sp-1] [--assigned|--unassigned]
-  sp ready · sp blocked · sp comment <id> "text" · sp close <id...>
+  sp ready · sp blocked · sp comment <id> "text" · sp close <id...> [--comment "closure reason"]
   sp dep add <id> <dep> [--precedes] · sp dep rm <id> <dep>
   sp update <id> [--title ...|--description ...|--priority N|--assignee NAME|--claim|--unclaim]"""
 

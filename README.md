@@ -30,6 +30,7 @@ sp dep add sp-1-2 sp-1-1       # sp-1-2 is blocked by sp-1-1
 sp ready                       # open issues with no open blocking deps
 sp comment sp-1-1 "needs CSRF token"
 sp close sp-1-1 sp-1-2
+sp close sp-1-3 --comment "done as part of sp-1-1"   # closure reason
 ```
 
 ## Commands
@@ -47,7 +48,7 @@ sp close sp-1-1 sp-1-2
 | `sp dep add <id> <dep> [--precedes]` | `<id>` depends on `<dep>`; `blocks` (hard) by default, `precedes` is advisory. Rejects self-deps and cycles |
 | `sp dep rm <id> <dep>` | Remove the dependency edge |
 | `sp update <id> [--title ...] [--description ...] [--priority N] [--assignee NAME] [--claim] [--unclaim]` | Edit fields; `--claim` assigns the current user (`$USER`) |
-| `sp close <id> [id...]` | Mark closed (multi-id) |
+| `sp close <id> [id...] [--comment "reason"]` | Mark closed (multi-id); `--comment` adds a comment to each issue first (e.g. a closure reason) |
 
 Errors go to stderr with exit code 1; output is plain text, agent-parseable.
 All commands resolve the workspace from the **current directory** — run `sp`

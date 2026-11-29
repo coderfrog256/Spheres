@@ -55,6 +55,7 @@ sp dep add <id> <dep-id> --precedes  # advisory ordering only
 ```bash
 sp comment <id> "what happened and why"
 sp close <id> [id...]
+sp close <id> --comment "why it's closed"   # adds a comment first (closure reason)
 ```
 
 ## Memory

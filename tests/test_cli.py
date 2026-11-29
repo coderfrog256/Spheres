@@ -67,6 +67,22 @@ def test_create_show_comment_update_close(run, capsys, monkeypatch):
     assert run("list", "--status=open") == 0
 
 
+def test_close_with_comment(run, capsys):
+    run("create", "Epic A", "--type=epic")
+    run("create", "Story B", "--type=story", "--parent=sp-1")
+    capsys.readouterr()
+
+    assert run("close", "sp-1-1", "sp-1", "--comment", "migration complete, superseded by new work") == 0
+    closed = capsys.readouterr().out
+    assert "sp-1-1" in closed and "sp-1" in closed and "+ comment" in closed
+
+    for issue_id in ("sp-1-1", "sp-1"):
+        assert run("show", issue_id) == 0
+        shown = capsys.readouterr().out
+        assert "migration complete, superseded by new work" in shown
+        assert "closed" in shown
+
+
 def test_error_paths(run, capsys):
     assert run("show", "sp-9") == 1
     assert "unknown issue id" in capsys.readouterr().err
@@ -77,6 +93,8 @@ def test_error_paths(run, capsys):
     assert "nothing to update" in capsys.readouterr().err
     assert run("update", "sp-9", "--claim") == 1
     assert run("close", "sp-9") == 1
+    assert run("close", "sp-9", "--comment", "reason") == 1
+    assert "unknown issue id" in capsys.readouterr().err
 
 
 def test_dep_and_cycle_via_cli(run, capsys):
