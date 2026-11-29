@@ -7,6 +7,7 @@ import sys
 from typing import Sequence
 
 from . import __version__
+from .init_workspace import init_workspace
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -18,7 +19,7 @@ def _build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", metavar="<command>")
 
     p = sub.add_parser("init", help="Initialize a Spheres workspace in the current directory")
-    p.set_defaults(func=_stub("init"))
+    p.set_defaults(func=cmd_init)
 
     p = sub.add_parser("prime", help="Print usage, ready issues, and the memory reminder")
     p.set_defaults(func=_stub("prime"))
@@ -83,6 +84,13 @@ def _build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=_stub("close"))
 
     return parser
+
+
+def cmd_init(ns: argparse.Namespace) -> int:
+    for path, action in init_workspace("."):
+        print(f"sp init: {action}: {path}")
+    print("sp init: workspace ready — run 'sp prime' for usage")
+    return 0
 
 
 def _stub(name: str):
