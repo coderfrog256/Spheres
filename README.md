@@ -1,3 +1,89 @@
-# Spheres
+# Spheres (`sp`)
 
-A simple local SQLite issue tracker for agents. (Documentation lands in E5.)
+A simple local issue tracker for agents, built on a single SQLite database.
+No git integration, no telemetry, no distributed sync — just issues, comments,
+dependencies, and a ready queue.
+
+```
+○ sp-1 [epic] Auth  P1
+○ sp-1-1 [story] Login form  P2  (coderfrog)
+  blocked by: ○ sp-1-2 Sessions
+```
+
+## Install
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -e .
+```
+
+This puts `sp` on your PATH (use the venv's bin, or activate it). Python ≥ 3.10,
+stdlib only (no runtime dependencies).
+
+## Quickstart
+
+```bash
+sp init                        # create .spheres.db + .agents/ (skill, memory) + AGENTS.md
+sp create "Epic: Auth" --type=epic
+sp create "Login form" --type=story --parent=sp-1 --description="why + what"
+sp dep add sp-1-2 sp-1-1       # sp-1-2 is blocked by sp-1-1
+sp ready                       # open issues with no open blocking deps
+sp comment sp-1-1 "needs CSRF token"
+sp close sp-1-1 sp-1-2
+```
+
+## Commands
+
+| Command | Description |
+|---|---|
+| `sp init` | Initialize a workspace: `.spheres.db`, `.agents/skills/spheres/SKILL.md`, `.agents/memory/MEMORY.md`, `AGENTS.md` (merged, never stomped), `.gitignore` entry. Idempotent; no git side effects |
+| `sp prime` | Condensed usage, ready issues, open/blocked counts, memory reminder |
+| `sp create "Title" --type=epic\|story\|bug\|spike [--parent <epic-id>] [--priority 0-4] [--description ...]` | Create an issue (priority default 2) |
+| `sp show <id>` | Fields, description, dependencies both directions, comments |
+| `sp list [--type T] [--status open\|closed] [--parent <id>] [--assigned\|--unassigned]` | Filtered listing (direct children only for `--parent`) |
+| `sp ready` | Open issues whose `blocks` deps are all closed; priority then creation order |
+| `sp blocked` | Open issues with open `blocks` deps, plus their blockers |
+| `sp comment <id> "text"` | Append a comment |
+| `sp dep add <id> <dep> [--precedes]` | `<id>` depends on `<dep>`; `blocks` (hard) by default, `precedes` is advisory. Rejects self-deps and cycles |
+| `sp dep rm <id> <dep>` | Remove the dependency edge |
+| `sp update <id> [--title ...] [--description ...] [--priority N] [--assignee NAME] [--claim] [--unclaim]` | Edit fields; `--claim` assigns the current user (`$USER`) |
+| `sp close <id> [id...]` | Mark closed (multi-id) |
+
+Errors go to stderr with exit code 1; output is plain text, agent-parseable.
+All commands resolve the workspace from the **current directory** — run `sp`
+from the repository root.
+
+## ID scheme
+
+Sequential and nested under epics: epics and parent-less issues are `sp-1`,
+`sp-2`, ...; children of an epic are `sp-1-1`, `sp-1-2`, .... `--parent` must
+reference an existing epic.
+
+## Status model
+
+Issues are `open` or `closed`. "In progress" is an `assignee` (set with
+`--claim`), not a status — claimed open issues still appear in `sp ready`.
+
+## Dependencies
+
+- `blocks` (default): `<id>` cannot be ready until `<dep>` is closed.
+- `precedes`: advisory ordering hint; shown in `sp show`, never blocks.
+- Validation at declaration: self-dependencies and circular `blocks` chains
+  are rejected.
+
+## Memory
+
+There is no built-in memory system. `sp init` creates
+`./.agents/memory/MEMORY.md`, which instructs agents to drop durable notes
+(projects conventions, gotchas, decision rationale) as markdown files in that
+folder. `sp prime` reminds agents the folder exists.
+
+## Development
+
+```bash
+.venv/bin/pip install pytest
+.venv/bin/pytest
+```
+
+Layout: `src/spheres/` (cli, db, ids, issues, deps, init_workspace),
+`tests/`, `PLAN.md` for the full design.

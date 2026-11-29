@@ -42,11 +42,15 @@ useful, but they are not the durable source of truth for project work.
 
 ## First Step
 
-Run:
+Run from the repository root (Spheres resolves its workspace from the
+current directory):
 
 ```bash
 sp prime
 ```
+
+If that fails with "no Spheres workspace", check that `.spheres.db` exists at
+the repo root (run `sp init` if the project has not been initialized).
 
 ## Core CLI Workflow
 
