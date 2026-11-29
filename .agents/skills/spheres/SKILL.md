@@ -20,6 +20,11 @@ sp prime
 If that fails with "no Spheres workspace", check that `.spheres.db` exists at
 the repo root (run `sp init` if the project has not been initialized).
 
+Issue types: `epic`, `story`, `bug`, `spike`, and `task`. Tasks are fine-grained
+steps that MUST be nested under a story or bug (no top-level tasks, no tasks
+under epics). Parent defaults: everything else nests under an epic. Add `--json`
+to `create`, `show`, `list`, `ready`, `blocked`, or `move` for machine-readable output.
+
 ## Core CLI Workflow
 
 1. Find work:
@@ -33,7 +38,7 @@ sp blocked          # open issues and what blocks them
 2. Inspect before editing:
 
 ```bash
-sp show <id>        # fields, dependencies, comments
+sp show <id>        # fields, parent link, dependencies, comments
 ```
 
 3. Claim work:
@@ -46,6 +51,8 @@ sp update <id> --claim
 
 ```bash
 sp create "Short title" --type=story --parent=<epic-id> --description="why + what"
+sp create "A step" --type=task --parent=<story-or-bug-id>   # tasks nest under a story/bug
+sp move <id> <parent>    # reparent an existing issue (re-mints its id)
 sp dep add <id> <dep-id>            # <id> is blocked by <dep-id>
 sp dep add <id> <dep-id> --precedes  # advisory ordering only
 ```

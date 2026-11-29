@@ -137,3 +137,143 @@ def test_ready_blocked_prime(run, capsys):
     assert run("close", "sp-1-1") == 0
     assert run("ready") == 0
     assert "sp-1-2" in capsys.readouterr().out
+
+
+def test_show_displays_parent(run, capsys):
+    run("create", "Epic", "--type=epic")
+    run("create", "Story", "--type=story", "--parent=sp-1")
+    capsys.readouterr()
+    assert run("show", "sp-1-1") == 0
+    out = capsys.readouterr().out
+    assert "parent: sp-1 [epic] Epic" in out
+
+
+def test_show_top_level_has_no_parent(run, capsys):
+    run("create", "Epic", "--type=epic")
+    capsys.readouterr()
+    assert run("show", "sp-1") == 0
+    out = capsys.readouterr().out
+    assert "parent:" not in out
+
+
+def test_create_and_show_json(run, capsys):
+    import json
+
+    assert run("create", "Epic", "--type=epic", "--json") == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["id"] == "sp-1" and data["type"] == "epic" and data["status"] == "open"
+
+    assert run("create", "Story", "--type=story", "--parent=sp-1") == 0
+    capsys.readouterr()
+    assert run("show", "sp-1-1", "--json") == 0
+    shown = json.loads(capsys.readouterr().out)
+    assert shown["id"] == "sp-1-1"
+    assert shown["parent"] == {"id": "sp-1", "type": "epic", "title": "Epic", "status": "open"}
+    assert shown["blocked_by"] == [] and shown["comments"] == []
+    assert "blocked_by" in shown and "blocks" in shown and "comments" in shown
+
+
+def test_list_ready_blocked_json(run, capsys):
+    import json
+
+    run("create", "A", "--type=story")
+    run("create", "B", "--type=bug")
+    capsys.readouterr()
+    assert run("list", "--json") == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert [r["id"] for r in rows] == ["sp-1", "sp-2"]
+    assert run("ready", "--json") == 0
+    ready = json.loads(capsys.readouterr().out)
+    assert [r["id"] for r in ready] == ["sp-1", "sp-2"]
+    assert run("blocked", "--json") == 0
+    assert json.loads(capsys.readouterr().out) == []
+
+
+def test_move_reparents_single(run, capsys):
+    import json
+
+    run("create", "E1", "--type=epic")
+    run("create", "E2", "--type=epic")
+    run("create", "S", "--type=story", "--parent=sp-1")
+    capsys.readouterr()
+    assert run("move", "sp-1-1", "sp-2") == 0
+    out = capsys.readouterr().out
+    assert "sp-1-1 -> sp-2-1" in out
+    assert run("list", "--json") == 0
+    ids = [r["id"] for r in json.loads(capsys.readouterr().out)]
+    assert "sp-1-1" not in ids and "sp-2-1" in ids
+
+
+def test_move_reparents_subtree_and_follows_refs(run, capsys):
+    import json
+
+    run("create", "E1", "--type=epic")
+    run("create", "E2", "--type=epic")
+    run("create", "S", "--type=story", "--parent=sp-1")  # sp-1-1
+    run("create", "T", "--type=task", "--parent=sp-1-1")  # sp-1-1-1
+    run("create", "Dep", "--type=story", "--parent=sp-2")  # sp-2-1
+    run("dep", "add", "sp-2-1", "sp-1-1")
+    run("comment", "sp-1-1", "note")
+    capsys.readouterr()
+    assert run("move", "sp-1-1", "sp-2") == 0
+    out = capsys.readouterr().out
+    assert "sp-1-1 -> sp-2-2" in out and "renamed sp-1-1-1 -> sp-2-2-1" in out
+
+    assert run("show", "sp-2-2", "--json") == 0
+    moved = json.loads(capsys.readouterr().out)
+    assert moved["parent"]["id"] == "sp-2"
+    assert any(c["body"] == "note" for c in moved["comments"])  # comment followed
+
+    assert run("show", "sp-2-1", "--json") == 0
+    dependent = json.loads(capsys.readouterr().out)
+    assert any(b["id"] == "sp-2-2" for b in dependent["blocked_by"])  # dep followed
+
+    assert run("show", "sp-2-2-1", "--json") == 0
+    task = json.loads(capsys.readouterr().out)
+    assert task["type"] == "task" and task["parent"]["id"] == "sp-2-2"
+
+
+def test_move_json(run, capsys):
+    import json
+
+    run("create", "E1", "--type=epic")
+    run("create", "E2", "--type=epic")
+    run("create", "S", "--type=story", "--parent=sp-1")
+    capsys.readouterr()
+    assert run("move", "sp-1-1", "sp-2", "--json") == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["moved_from"] == "sp-1-1" and data["moved_to"] == "sp-2-1" and data["parent"] == "sp-2"
+
+
+def test_move_validation_errors(run, capsys):
+    run("create", "E", "--type=epic")
+    run("create", "S1", "--type=story", "--parent=sp-1")
+    run("create", "S2", "--type=story", "--parent=sp-1")
+    run("create", "T", "--type=task", "--parent=sp-1-1")
+    capsys.readouterr()
+    # a task cannot be reparented under an epic
+    assert run("move", "sp-1-1-1", "sp-1") == 1
+    assert "requires a parent story or bug" in capsys.readouterr().err
+    # a non-task cannot be reparented under a story
+    assert run("move", "sp-1-1", "sp-1-2") == 1
+    assert "must be an epic" in capsys.readouterr().err
+    # unknown issue id
+    assert run("move", "sp-99", "sp-1") == 1
+    assert "unknown issue id" in capsys.readouterr().err
+    # unknown parent
+    assert run("move", "sp-1-1", "sp-99") == 1
+    assert "unknown parent" in capsys.readouterr().err
+
+
+def test_create_task_via_cli(run, capsys):
+    run("create", "E", "--type=epic")
+    run("create", "S", "--type=story", "--parent=sp-1")
+    capsys.readouterr()
+    assert run("create", "Step", "--type=task", "--parent=sp-1-1") == 0
+    assert "sp-1-1-1" in capsys.readouterr().out
+    # task under an epic fails with the explicit message
+    assert run("create", "Step", "--type=task", "--parent=sp-1") == 1
+    assert "requires a parent story or bug" in capsys.readouterr().err
+    # task with no parent fails
+    assert run("create", "Step", "--type=task") == 1
+    assert "requires a parent story or bug" in capsys.readouterr().err

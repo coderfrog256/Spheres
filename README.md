@@ -39,26 +39,33 @@ sp close sp-1-3 --comment "done as part of sp-1-1"   # closure reason
 |---|---|
 | `sp init` | Initialize a workspace: `.spheres.db`, `.agents/skills/spheres/SKILL.md`, `.agents/memory/MEMORY.md`, `AGENTS.md` (merged, never stomped), `.gitignore` entry. Idempotent; no git side effects |
 | `sp prime` | Condensed usage, ready issues, open/blocked counts, memory reminder |
-| `sp create "Title" --type=epic\|story\|bug\|spike [--parent <epic-id>] [--priority 0-4] [--description ...]` | Create an issue (priority default 2) |
-| `sp show <id>` | Fields, description, dependencies both directions, comments |
-| `sp list [--type T] [--status open\|closed] [--parent <id>] [--assigned\|--unassigned]` | Filtered listing (direct children only for `--parent`) |
-| `sp ready` | Open issues whose `blocks` deps are all closed; priority then creation order |
-| `sp blocked` | Open issues with open `blocks` deps, plus their blockers |
+| `sp create "Title" --type=epic\|story\|bug\|spike\|task [--parent <id>] [--priority 0-4] [--description ...] [--json]` | Create an issue (priority default 2). `--parent` must be an epic, **except tasks** which must be created under a story or bug (and can't be top-level). `--json` prints the created issue as JSON |
+| `sp show <id> [--json]` | Fields, parent link, description, dependencies both directions, comments. `--json` includes parent, deps, and comments |
+| `sp list [--type T] [--status open\|closed] [--parent <id>] [--assigned\|--unassigned] [--json]` | Filtered listing (direct children only for `--parent`) |
+| `sp ready [--json]` | Open issues whose `blocks` deps are all closed; priority then creation order |
+| `sp blocked [--json]` | Open issues with open `blocks` deps, plus their blockers |
 | `sp comment <id> "text"` | Append a comment |
 | `sp dep add <id> <dep> [--precedes]` | `<id>` depends on `<dep>`; `blocks` (hard) by default, `precedes` is advisory. Rejects self-deps and cycles |
 | `sp dep rm <id> <dep>` | Remove the dependency edge |
+| `sp move <id> <parent> [--json]` | Reparent an existing issue (renames its id and its subtree, updating deps/comments). Parent must be an epic, or a story/bug for tasks |
 | `sp update <id> [--title ...] [--description ...] [--priority N] [--assignee NAME] [--claim] [--unclaim]` | Edit fields; `--claim` assigns the current user (`$USER`) |
 | `sp close <id> [id...] [--comment "reason"]` | Mark closed (multi-id); `--comment` adds a comment to each issue first (e.g. a closure reason) |
 
-Errors go to stderr with exit code 1; output is plain text, agent-parseable.
+Errors go to stderr with exit code 1; output is plain text by default and
+agent-parseable, or add `--json` on the read/create/move commands for
+machine-readable output.
 All commands resolve the workspace from the **current directory** — run `sp`
 from the repository root.
 
 ## ID scheme
 
-Sequential and nested under epics: epics and parent-less issues are `sp-1`,
-`sp-2`, ...; children of an epic are `sp-1-1`, `sp-1-2`, .... `--parent` must
-reference an existing epic.
+Sequential and nested: epics and other parent-less issues are `sp-1`, `sp-2`,
+...; children are `sp-1-1`, `sp-1-2`, .... The parent is encoded in the id
+(prefix), and `sp show` prints the parent link explicitly. By default
+`--parent` must reference an existing epic; **tasks** must instead be nested
+under a story or bug (no top-level tasks, no tasks under epics). Because the
+parent is baked into the id, `sp move` changes a parent by re-minting the id
+(and any descendants), updating dependencies and comments to follow.
 
 ## Status model
 
