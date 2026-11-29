@@ -10,6 +10,7 @@ from typing import Sequence
 
 from . import __version__
 from .db import WorkspaceNotFound, require_db
+from .deps import DepError, add_dep, blocked_issues, open_count, ready_issues, rm_dep
 from .ids import ParentError
 from .init_workspace import init_workspace
 from .issues import add_comment, close_issues, create_issue, get_issue, list_issues, update_issue
@@ -29,7 +30,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_init)
 
     p = sub.add_parser("prime", help="Print usage, ready issues, and the memory reminder")
-    p.set_defaults(func=_stub("prime"))
+    p.set_defaults(func=cmd_prime)
 
     p = sub.add_parser("create", help="Create an issue")
     p.add_argument("title")
@@ -53,10 +54,10 @@ def _build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_list)
 
     p = sub.add_parser("ready", help="List open issues with no open blocking dependencies")
-    p.set_defaults(func=_stub("ready"))
+    p.set_defaults(func=cmd_ready)
 
     p = sub.add_parser("blocked", help="List open issues blocked by open dependencies")
-    p.set_defaults(func=_stub("blocked"))
+    p.set_defaults(func=cmd_blocked)
 
     p = sub.add_parser("comment", help="Add a comment to an issue")
     p.add_argument("id")
@@ -69,11 +70,11 @@ def _build_parser() -> argparse.ArgumentParser:
     dp.add_argument("id")
     dp.add_argument("dep")
     dp.add_argument("--precedes", action="store_true", help="Advisory ordering instead of a hard block")
-    dp.set_defaults(func=_stub("dep add"))
+    dp.set_defaults(func=cmd_dep)
     dp = dep_sub.add_parser("rm", help="Remove a dependency edge")
     dp.add_argument("id")
     dp.add_argument("dep")
-    dp.set_defaults(func=_stub("dep rm"))
+    dp.set_defaults(func=cmd_dep)
     p.set_defaults(func=lambda ns: p.error("specify 'add' or 'rm'"))
 
     p = sub.add_parser("update", help="Update issue fields or claim/unclaim")
@@ -255,12 +256,89 @@ def cmd_close(ns: argparse.Namespace) -> int:
     return 0
 
 
-def _stub(name: str):
-    def handler(ns: argparse.Namespace) -> int:
-        print(f"sp: {name}: not implemented yet", file=sys.stderr)
+def cmd_dep(ns: argparse.Namespace) -> int:
+    conn = _open()
+    if conn is None:
         return 1
+    if ns.dep_command == "add":
+        kind = "precedes" if ns.precedes else "blocks"
+        try:
+            result = add_dep(conn, ns.id, ns.dep, kind)
+        except DepError as e:
+            return _fail(str(e))
+        if result == "exists":
+            print(f"= already declared: {ns.id} depends on {ns.dep} ({kind})")
+        else:
+            print(f"✓ {ns.id} depends on {ns.dep} ({kind})")
+    else:
+        try:
+            kinds = rm_dep(conn, ns.id, ns.dep)
+        except DepError as e:
+            return _fail(str(e))
+        for kind in kinds:
+            print(f"✓ removed: {ns.id} no longer depends on {ns.dep} ({kind})")
+    return 0
 
-    return handler
+
+def cmd_ready(ns: argparse.Namespace) -> int:
+    conn = _open()
+    if conn is None:
+        return 1
+    rows = ready_issues(conn)
+    for row in rows:
+        print(_format_issue_line(row))
+    if not rows:
+        print("(nothing ready — all open issues are blocked)")
+    return 0
+
+
+def cmd_blocked(ns: argparse.Namespace) -> int:
+    conn = _open()
+    if conn is None:
+        return 1
+    blocked = blocked_issues(conn)
+    for issue, blockers in blocked:
+        print(_format_issue_line(issue))
+        for b in blockers:
+            mark = "○" if b["status"] == "open" else "✓"
+            print(f"    blocked by: {mark} {b['id']} {b['title']}")
+    if not blocked:
+        print("(no blocked issues)")
+    return 0
+
+
+PRIME_USAGE = """Usage (sp):
+  sp create "Title" --type=epic|story|bug|spike [--parent sp-1] [--priority 0-4] [--description ...]
+  sp show <id> · sp list [--type T] [--status open|closed] [--parent sp-1] [--assigned|--unassigned]
+  sp ready · sp blocked · sp comment <id> "text" · sp close <id...>
+  sp dep add <id> <dep> [--precedes] · sp dep rm <id> <dep>
+  sp update <id> [--title ...|--description ...|--priority N|--assignee NAME|--claim|--unclaim]"""
+
+
+def cmd_prime(ns: argparse.Namespace) -> int:
+    conn = _open()
+    if conn is None:
+        return 1
+    print("# sp prime — Spheres context")
+    print()
+    print(PRIME_USAGE)
+    print()
+    ready = ready_issues(conn)
+    total = open_count(conn)
+    blocked = len(blocked_issues(conn))
+    print(f"Ready to work ({len(ready)}):")
+    if ready:
+        for row in ready:
+            print(f"  ○ {row['id']} [{row['type']}] {row['title']}  P{row['priority']}")
+    else:
+        print("  (nothing ready — all open issues are blocked)")
+    print()
+    print(f"Open: {total} total · {blocked} blocked")
+    print()
+    print("📝 Memory: durable notes belong in .agents/memory/ — read MEMORY.md there and")
+    print("   add markdown files for facts or behaviors worth revisiting later.")
+    return 0
+
 
 
 def main(argv: Sequence[str] | None = None) -> int:
