@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "Spheres",
+  "project_id": "a5f120c9-6923-4d64-82e4-d00bfdcd61dd"
+}
