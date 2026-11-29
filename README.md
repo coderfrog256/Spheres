@@ -88,3 +88,13 @@ folder. `sp prime` reminds agents the folder exists.
 
 Layout: `src/spheres/` (cli, db, ids, issues, deps, init_workspace),
 `tests/`, `PLAN.md` for the full design.
+
+## License
+
+Spheres is released under the **GNU Affero General Public License v3.0
+(AGPL-3.0)** — see the [`LICENSE`](./LICENSE) file for the full text.
+
+In short: you may use, study, modify, and redistribute Spheres (including as a
+network/remote service) provided that you share your modifications under the
+same license and make source code available to users of any derived network
+service.
