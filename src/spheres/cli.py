@@ -57,7 +57,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("list", help="List issues")
     p.add_argument("--type", dest="type", choices=list(TYPE_LABELS))
-    p.add_argument("--status", choices=["open", "closed"], default="open")
+    p.add_argument("--status", choices=["open", "closed", "all"], default="open")
     p.add_argument("--parent", help="Direct children of this issue")
     p.add_argument("--json", action="store_true", help="Emit the issue list as a JSON array")
     group = p.add_mutually_exclusive_group()
@@ -172,7 +172,8 @@ def cmd_list(ns: argparse.Namespace) -> int:
     for row in rows:
         print(_format_issue_line(row))
     if not rows:
-        print(f"(no {ns.status} issues found)")
+        label = "" if ns.status == "all" else f"{ns.status} "
+        print(f"(no {label}issues found)")
     return 0
 
 
@@ -421,7 +422,7 @@ def cmd_blocked(ns: argparse.Namespace) -> int:
 PRIME_USAGE = """Usage (sp):
   sp create "Title" --type=epic|story|bug|spike|task [--parent sp-1] [--priority 0-4] [--description ...] [--json]
     (tasks must be created under a story or bug; --parent is required for tasks)
-  sp show <id> [--json] · sp list [--type T] [--status open|closed] [--parent sp-1] [--assigned|--unassigned] [--json]
+  sp show <id> [--json] · sp list [--type T] [--status open|closed|all] [--parent sp-1] [--assigned|--unassigned] [--json]
   sp ready [--json] · sp blocked [--json] · sp comment <id> "text" · sp close <id...> [--comment "closure reason"]
   sp dep add <id> <dep> [--precedes] · sp dep rm <id> <dep>
   sp move <id> <parent> [--json]   # reparent an issue (renames its id; parent must be an epic, or a story/bug for tasks)

@@ -51,8 +51,9 @@ def list_issues(
     if type_:
         query += " AND type = ?"
         params.append(type_)
-    query += " AND status = ?"
-    params.append(status)
+    if status != "all":
+        query += " AND status = ?"
+        params.append(status)
     if assigned is True:
         query += " AND assignee IS NOT NULL"
     elif assigned is False:

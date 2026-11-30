@@ -41,7 +41,7 @@ sp close sp-1-3 --comment "done as part of sp-1-1"   # closure reason
 | `sp prime` | Condensed usage, ready issues, open/blocked counts, memory reminder |
 | `sp create "Title" --type=epic\|story\|bug\|spike\|task [--parent <id>] [--priority 0-4] [--description ...] [--json]` | Create an issue (priority default 2). `--parent` must be an epic, **except tasks** which must be created under a story or bug (and can't be top-level). `--json` prints the created issue as JSON |
 | `sp show <id> [--json]` | Fields, parent link, description, dependencies both directions, comments. `--json` includes parent, deps, and comments |
-| `sp list [--type T] [--status open\|closed] [--parent <id>] [--assigned\|--unassigned] [--json]` | Filtered listing (direct children only for `--parent`) |
+| `sp list [--type T] [--status open\|closed\|all] [--parent <id>] [--assigned\|--unassigned] [--json]` | Filtered listing (`--status all` shows open + closed; direct children only for `--parent`) |
 | `sp ready [--json]` | Open issues whose `blocks` deps are all closed; priority then creation order |
 | `sp blocked [--json]` | Open issues with open `blocks` deps, plus their blockers |
 | `sp comment <id> "text"` | Append a comment |

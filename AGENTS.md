@@ -6,3 +6,5 @@
 - If you encounter a bug or something that can be improved which is not directly related to your current changes, feel free to file a bug or add a story using `sp`.
 - Durable notes: read and write markdown files in `.agents/memory/` (see `MEMORY.md` there)
 <!-- sp:end -->
+
+Do not automatically reinstall the package, ask the user as it requires root.

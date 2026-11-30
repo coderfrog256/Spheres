@@ -189,6 +189,36 @@ def test_list_ready_blocked_json(run, capsys):
     assert json.loads(capsys.readouterr().out) == []
 
 
+def test_list_status_all_shows_open_and_closed(run, capsys):
+    import json
+
+    run("create", "Epic A", "--type=epic")          # sp-1
+    run("create", "Story B", "--type=story", "--parent=sp-1")  # sp-1-1
+    run("create", "Bug C", "--type=bug")            # sp-2
+    run("close", "sp-1-1")
+    capsys.readouterr()
+
+    assert run("list", "--status=all", "--json") == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert [r["id"] for r in rows] == ["sp-1", "sp-1-1", "sp-2"]
+    assert {r["status"] for r in rows} == {"open", "closed"}
+
+    # --status all combined with --type still filters on type
+    assert run("list", "--status=all", "--type=story", "--json") == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert [r["id"] for r in rows] == ["sp-1-1"]
+
+    # human-readable output prints both
+    assert run("list", "--status=all") == 0
+    out = capsys.readouterr().out
+    assert "sp-1 " in out and "sp-1-1" in out and "sp-2 " in out
+
+
+def test_list_status_all_empty_message(run, capsys):
+    assert run("list", "--status=all") == 0
+    assert "(no issues found)" in capsys.readouterr().out
+
+
 def test_move_reparents_single(run, capsys):
     import json
 
